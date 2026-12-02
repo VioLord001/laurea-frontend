@@ -19,18 +19,24 @@ const DEPARTMENTS = [
 ];
 
 export default function Navbar() {
+  const [mounted, setMounted] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [accountOpen, setAccountOpen] = useState(false);
   const dropdownRef = useRef(null);
+
   const itemCount = useCartStore((s) => s.getItemCount());
   const toggleCart = useCartStore((s) => s.toggleCart);
   const { user, token, logout } = useAuthStore();
   const router = useRouter();
 
-  const isLoggedIn = !!token;
-  const isStaff = user?.role === 'admin' || user?.role === 'superadmin' || user?.role === 'employee';
+  useEffect(() => { setMounted(true); }, []);
+
+  // Only read auth/cart from store AFTER hydration — prevents wrong state on first render
+  const isLoggedIn = mounted && !!token;
+  const isStaff = mounted && (user?.role === 'admin' || user?.role === 'superadmin' || user?.role === 'employee');
+  const displayCount = mounted ? itemCount : 0;
 
   useEffect(() => {
     const handler = (e) => {
@@ -102,9 +108,9 @@ export default function Navbar() {
 
               <button onClick={toggleCart} className="p-2 text-stone-600 hover:text-stone-900 relative" aria-label="Shopping bag">
                 <ShoppingBag size={18} />
-                {itemCount > 0 && (
+                {displayCount > 0 && (
                   <span className="absolute -top-0.5 -right-0.5 bg-gold text-white text-[9px] font-medium rounded-full w-4 h-4 flex items-center justify-center">
-                    {itemCount > 99 ? '99+' : itemCount}
+                    {displayCount > 99 ? '99+' : displayCount}
                   </span>
                 )}
               </button>
@@ -123,7 +129,7 @@ export default function Navbar() {
                           <p className="text-xs text-stone-500">Signed in as</p>
                           <p className="text-sm font-medium text-stone-900 truncate">{user?.firstName} {user?.lastName}</p>
                         </div>
-                        {isStaff && (
+                        {isStaff && getDashboardHref() && (
                           <Link href={getDashboardHref()} onClick={() => setAccountOpen(false)}
                             className="block px-4 py-2.5 text-sm text-stone-700 hover:bg-stone-50">
                             My Dashboard
@@ -135,6 +141,10 @@ export default function Navbar() {
                             My Orders
                           </Link>
                         )}
+                        <Link href="/account/profile" onClick={() => setAccountOpen(false)}
+                          className="block px-4 py-2.5 text-sm text-stone-700 hover:bg-stone-50">
+                          My Profile
+                        </Link>
                         <button onClick={handleLogout}
                           className="w-full text-left px-4 py-2.5 text-sm text-red-600 hover:bg-stone-50 border-t border-stone-100">
                           Sign out
@@ -168,6 +178,33 @@ export default function Navbar() {
                   {dept.name}
                 </Link>
               ))}
+              <div className="border-t border-stone-100 mt-2 pt-2">
+                {isLoggedIn ? (
+                  <>
+                    {!isStaff && (
+                      <Link href="/account/orders" onClick={() => setMobileOpen(false)}
+                        className="px-4 py-3 text-sm tracking-wider uppercase text-stone-600 hover:bg-stone-50 flex items-center gap-2">
+                        My Orders
+                      </Link>
+                    )}
+                    <button onClick={() => { setMobileOpen(false); handleLogout(); }}
+                      className="w-full text-left px-4 py-3 text-sm tracking-wider uppercase text-red-500 hover:bg-stone-50">
+                      Sign out
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <Link href="/auth/login" onClick={() => setMobileOpen(false)}
+                      className="px-4 py-3 text-sm tracking-wider uppercase text-stone-600 hover:bg-stone-50 block">
+                      Sign in
+                    </Link>
+                    <Link href="/auth/register" onClick={() => setMobileOpen(false)}
+                      className="px-4 py-3 text-sm tracking-wider uppercase text-stone-600 hover:bg-stone-50 block">
+                      Create account
+                    </Link>
+                  </>
+                )}
+              </div>
             </nav>
           </div>
         )}
