@@ -1,10 +1,10 @@
 'use client';
-import { useState } from 'react';
+import { useState, Suspense } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import useAuthStore from '@/store/useAuthStore';
 
-export default function LoginPage() {
+function LoginForm() {
   const [form, setForm] = useState({ email: '', password: '' });
   const [error, setError] = useState('');
   const [step, setStep] = useState('login');
@@ -12,20 +12,16 @@ export default function LoginPage() {
   const [code, setCode] = useState('');
   const { login, verifyLogin, isLoading } = useAuthStore();
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const registered = searchParams.get('registered');
 
   const redirect = (user) => {
     const role = user?.role;
-    if (role === 'admin' || role === 'superadmin') {
-      router.push('/admin/dashboard');
-    } else if (role === 'employee') {
-      if (!user?.employee_profile_completed) {
-        router.push('/employee/setup');
-      } else {
-        router.push('/employee/dashboard');
-      }
-    } else {
-      router.push('/');
-    }
+    if (role === 'admin' || role === 'superadmin') router.push('/admin/dashboard');
+    else if (role === 'employee') {
+      if (!user?.employee_profile_completed) router.push('/employee/setup');
+      else router.push('/employee/dashboard');
+    } else router.push('/');
   };
 
   const handleSubmit = async (e) => {
@@ -59,7 +55,7 @@ export default function LoginPage() {
             <input type="text" value={code} onChange={(e) => setCode(e.target.value)} className="input-field text-center text-2xl tracking-widest" placeholder="000000" maxLength={6} required />
           </div>
           <button type="submit" disabled={isLoading} className="btn-primary w-full disabled:opacity-50">{isLoading ? 'Verifying...' : 'Verify'}</button>
-          <button type="button" onClick={() => { setStep('login'); setError(''); setCode(''); }} className="w-full text-xs text-stone-500 hover:text-stone-700 mt-2">← Back to login</button>
+          <button type="button" onClick={() => { setStep('login'); setError(''); setCode(''); }} className="w-full text-xs text-stone-500 hover:text-stone-700 mt-2">Back to login</button>
         </form>
       </div>
     </div>
@@ -72,6 +68,11 @@ export default function LoginPage() {
           <h1 className="text-2xl font-serif font-light">Welcome back</h1>
           <p className="text-sm text-stone-500 mt-1">Sign in to your Laurea account</p>
         </div>
+        {registered && (
+          <div className="bg-green-50 border border-green-200 text-green-700 text-sm px-4 py-3 mb-4 text-center rounded">
+            Account created successfully! Please sign in to continue.
+          </div>
+        )}
         <form onSubmit={handleSubmit} className="bg-white border border-stone-200 p-8 space-y-4">
           {error && <div className="bg-red-50 border border-red-200 text-red-700 text-xs px-3 py-2">{error}</div>}
           <div><label className="text-[10px] tracking-widest uppercase text-stone-500 block mb-1.5">Email</label>
@@ -84,5 +85,13 @@ export default function LoginPage() {
         <p className="text-center text-sm text-stone-500 mt-6">New to Laurea?{' '}<Link href="/auth/register" className="text-gold hover:underline">Create an account</Link></p>
       </div>
     </div>
+  );
+}
+
+export default function LoginPage() {
+  return (
+    <Suspense fallback={null}>
+      <LoginForm />
+    </Suspense>
   );
 }

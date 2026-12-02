@@ -2,19 +2,28 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import useAuthStore from '@/store/useAuthStore';
+import { authAPI } from '@/lib/api';
 
 export default function RegisterPage() {
   const [form, setForm] = useState({ firstName: '', lastName: '', email: '', password: '' });
   const [error, setError] = useState('');
-  const { register: registerUser, isLoading } = useAuthStore();
+  const [isLoading, setIsLoading] = useState(false);
   const router = useRouter();
+
   const handleSubmit = async (e) => {
     e.preventDefault(); setError('');
     if (form.password.length < 8) { setError('Password must be at least 8 characters.'); return; }
-    try { await registerUser(form); router.push('/account'); }
-    catch (err) { setError(err.response?.data?.message || 'Registration failed.'); }
+    setIsLoading(true);
+    try {
+      await authAPI.register(form);
+      router.push('/auth/login?registered=true');
+    } catch (err) {
+      setError(err.response?.data?.message || 'Registration failed.');
+    } finally {
+      setIsLoading(false);
+    }
   };
+
   return (
     <div className="min-h-screen flex items-center justify-center bg-stone-50 py-12 px-4">
       <div className="w-full max-w-sm">
@@ -34,7 +43,9 @@ export default function RegisterPage() {
             <input type="email" value={form.email} onChange={(e) => setForm({...form, email: e.target.value})} className="input-field" required /></div>
           <div><label className="text-[10px] tracking-widest uppercase text-stone-500 block mb-1.5">Password</label>
             <input type="password" value={form.password} onChange={(e) => setForm({...form, password: e.target.value})} className="input-field" placeholder="Min 8 characters" required /></div>
-          <button type="submit" disabled={isLoading} className="btn-primary w-full disabled:opacity-50">{isLoading ? 'Creating...' : 'Create account'}</button>
+          <button type="submit" disabled={isLoading} className="btn-primary w-full disabled:opacity-50">
+            {isLoading ? 'Creating account...' : 'Create account'}
+          </button>
         </form>
         <p className="text-center text-sm text-stone-500 mt-6">Already have an account?{' '}<Link href="/auth/login" className="text-gold hover:underline">Sign in</Link></p>
       </div>

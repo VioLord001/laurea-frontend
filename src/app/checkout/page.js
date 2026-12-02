@@ -130,7 +130,7 @@ function CheckoutForm({ items, subtotal, shipping, total, clearCart }) {
         payment_method: { card: elements.getElement(CardElement), billing_details: { name: form.firstName + ' ' + form.lastName, email: form.email } },
       });
       if (se) throw new Error(se.message);
-      if (paymentIntent.status === 'succeeded') { clearCart(); router.push('/order-confirmation?order=' + id); }
+      if (paymentIntent.status === 'succeeded' || paymentIntent.status === 'processing') { clearCart(); router.push('/order-confirmation?order=' + id); }
     } catch (err) { setError(err.message || 'Payment failed.'); }
     finally { setLoading(false); }
   };

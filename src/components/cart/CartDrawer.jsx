@@ -1,23 +1,25 @@
 'use client';
+import { useState, useEffect } from 'react';
 import { X, ShoppingBag, Trash2, Plus, Minus } from 'lucide-react';
 import useCartStore from '@/store/useCartStore';
 import Link from 'next/link';
 
 export default function CartDrawer() {
+  const [mounted, setMounted] = useState(false);
   const { items, isOpen, closeCart, removeItem, updateQuantity, getSubtotal, getTotal } = useCartStore();
+
+  useEffect(() => { setMounted(true); }, []);
+
+  if (!mounted) return null;
+
   const subtotal = getSubtotal();
   const shipping = subtotal >= 30 ? 0 : 4.99;
   const total = getTotal();
 
   return (
     <>
-      {/* Overlay */}
       {isOpen && <div className="fixed inset-0 bg-black/40 z-40" onClick={closeCart} />}
-
-      {/* Drawer */}
       <div className={`fixed top-0 right-0 bottom-0 w-[360px] bg-white z-50 flex flex-col transition-transform duration-300 ${isOpen ? 'translate-x-0' : 'translate-x-full'}`}>
-
-        {/* Header */}
         <div className="flex items-center justify-between p-5 border-b border-stone-100">
           <h2 className="text-sm font-medium tracking-widest uppercase">
             Your bag {items.length > 0 && <span className="text-stone-400 font-normal">({items.length})</span>}
@@ -26,8 +28,6 @@ export default function CartDrawer() {
             <X size={18} />
           </button>
         </div>
-
-        {/* Items */}
         <div className="flex-1 overflow-y-auto p-5">
           {items.length === 0 ? (
             <div className="flex flex-col items-center justify-center h-full gap-4 text-stone-400">
@@ -61,8 +61,6 @@ export default function CartDrawer() {
             </ul>
           )}
         </div>
-
-        {/* Footer */}
         {items.length > 0 && (
           <div className="border-t border-stone-100 p-5 space-y-3">
             <div className="space-y-1.5 text-sm">
@@ -76,11 +74,6 @@ export default function CartDrawer() {
             <button onClick={closeCart} className="btn-outline w-full text-center block text-[10px]">
               Continue shopping
             </button>
-            <div className="flex justify-center gap-4 pt-1">
-              {['🔒 Secure', '🚚 Free ship $30+', '↩ Free returns'].map((perk) => (
-                <span key={perk} className="text-[9px] text-stone-400">{perk}</span>
-              ))}
-            </div>
           </div>
         )}
       </div>
