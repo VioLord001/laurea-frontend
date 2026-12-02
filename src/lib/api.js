@@ -93,6 +93,13 @@ export const promoAPI = {
   validate: (code) => api.post('/promo/validate', { code }),
 };
 
+// User addresses
+export const userAPI = {
+  getAddresses: () => api.get('/users/addresses'),
+  saveAddress: (data) => api.post('/users/addresses', data),
+  deleteAddress: (id) => api.delete(`/users/addresses/${id}`),
+};
+
 // Admin
 export const adminAPI = {
   getDashboard: () => api.get('/admin/dashboard'),

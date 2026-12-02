@@ -5,7 +5,7 @@ import { Elements, CardElement, useStripe, useElements } from '@stripe/react-str
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import useCartStore from '@/store/useCartStore';
-import { orderAPI, paymentAPI, promoAPI } from '@/lib/api';
+import { orderAPI, paymentAPI, promoAPI, userAPI } from '@/lib/api';
 
 const stripePromise = loadStripe(process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY);
 const CARD_STYLE = { style: { base: { fontSize: '14px', color: '#1c1208', fontFamily: 'inherit', '::placeholder': { color: '#a89880' } }, invalid: { color: '#cc0000' } } };
@@ -59,8 +59,20 @@ function CheckoutForm({ items, subtotal, shipping, total, clearCart }) {
   const [giftCardCode, setGiftCardCode] = useState('');
   const [bankConfirmed, setBankConfirmed] = useState(false);
   const [form, setForm] = useState({ firstName: '', lastName: '', email: '', phone: '', address: '', city: '', state: '', zip: '', country: '' });
+  const [savedAddresses, setSavedAddresses] = useState([]);
+  const [saveAddress, setSaveAddress] = useState(false);
+  const [saveAsDefault, setSaveAsDefault] = useState(false);
   const finalTotal = Math.max(0, total - promoDiscount);
   const set = (e) => setForm({ ...form, [e.target.name]: e.target.value });
+
+  useEffect(() => {
+    userAPI.getAddresses().then(r => {
+      const addrs = r.data?.addresses || [];
+      setSavedAddresses(addrs);
+      const def = addrs.find(a => a.is_default) || addrs[0];
+      if (def) setForm({ firstName: def.first_name || '', lastName: def.last_name || '', email: def.email || '', phone: def.phone || '', address: def.address_line1 || '', city: def.city || '', state: def.state || '', zip: def.postal_code || '', country: def.country || '' });
+    }).catch(() => {});
+  }, []);
 
   const applyPromo = async () => {
     if (!promoCode.trim()) return;
@@ -74,10 +86,13 @@ function CheckoutForm({ items, subtotal, shipping, total, clearCart }) {
     finally { setPromoLoading(false); }
   };
 
-  const goToPayment = (e) => {
+  const goToPayment = async (e) => {
     e.preventDefault();
     if (!form.firstName || !form.lastName || !form.email || !form.address || !form.city || !form.country) {
       setError('Please fill in all required fields'); return;
+    }
+    if (saveAddress) {
+      try { await userAPI.saveAddress({ ...form, isDefault: saveAsDefault }); } catch {}
     }
     setError(''); setStep(2);
   };
@@ -184,6 +199,26 @@ function CheckoutForm({ items, subtotal, shipping, total, clearCart }) {
         {step === 1 && (
           <form onSubmit={goToPayment}>
             <h2 style={{ fontSize: '15px', fontWeight: '600', color: '#1c1208', marginBottom: '1.25rem' }}>Shipping Details</h2>
+            {savedAddresses.length > 0 && (
+              <div style={{ marginBottom: '1.25rem', background: '#fdf8f2', border: '1px solid #e0d8cc', borderRadius: '8px', padding: '12px 14px' }}>
+                <label style={{ ...lbl, marginBottom: '8px' }}>📦 Use a saved address</label>
+                <select
+                  onChange={(e) => {
+                    const a = savedAddresses.find(x => String(x.id) === e.target.value);
+                    if (a) setForm({ firstName: a.first_name || '', lastName: a.last_name || '', email: a.email || '', phone: a.phone || '', address: a.address_line1 || '', city: a.city || '', state: a.state || '', zip: a.postal_code || '', country: a.country || '' });
+                  }}
+                  style={{ ...inp, cursor: 'pointer' }}
+                  defaultValue=""
+                >
+                  <option value="" disabled>Select a saved address…</option>
+                  {savedAddresses.map(a => (
+                    <option key={a.id} value={a.id}>
+                      {a.first_name} {a.last_name} — {a.address}, {a.city}{a.is_default ? ' (Default)' : ''}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
             <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : '1fr 1fr', gap: '12px', marginBottom: '12px' }}>
               <div><label style={lbl}>First name {req}</label><input name="firstName" value={form.firstName} onChange={set} required style={inp} /></div>
               <div><label style={lbl}>Last name {req}</label><input name="lastName" value={form.lastName} onChange={set} required style={inp} /></div>
@@ -207,6 +242,18 @@ function CheckoutForm({ items, subtotal, shipping, total, clearCart }) {
               <div><label style={lbl}>City {req}</label><input name="city" value={form.city} onChange={set} required style={inp} /></div>
               <div><label style={lbl}>State / Region</label><input name="state" value={form.state} onChange={set} style={inp} /></div>
               <div><label style={lbl}>Postal / ZIP</label><input name="zip" value={form.zip} onChange={set} style={inp} /></div>
+            </div>
+            <div style={{ marginBottom: '1rem', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+              <label style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer' }}>
+                <input type="checkbox" checked={saveAddress} onChange={e => setSaveAddress(e.target.checked)} style={{ accentColor: '#b8966a', width: '14px', height: '14px' }} />
+                <span style={{ fontSize: '12px', color: '#1c1208' }}>Save this address for next time</span>
+              </label>
+              {saveAddress && (
+                <label style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer', paddingLeft: '22px' }}>
+                  <input type="checkbox" checked={saveAsDefault} onChange={e => setSaveAsDefault(e.target.checked)} style={{ accentColor: '#b8966a', width: '14px', height: '14px' }} />
+                  <span style={{ fontSize: '12px', color: '#8a7a6a' }}>Set as my default address</span>
+                </label>
+              )}
             </div>
             <button type="submit" style={{ width: '100%', background: '#1c1208', color: '#f5ede0', border: 'none', padding: '14px', fontSize: '12px', fontWeight: '600', letterSpacing: '1px', textTransform: 'uppercase', cursor: 'pointer', borderRadius: '6px' }}>
               Continue to Payment
