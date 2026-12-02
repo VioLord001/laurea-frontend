@@ -15,24 +15,28 @@ const STATUS_STYLES = {
 };
 
 export default function OrdersPage() {
+  const [mounted, setMounted] = useState(false);
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
   const { token } = useAuthStore();
   const router = useRouter();
   const api = process.env.NEXT_PUBLIC_API_URL;
 
+  useEffect(() => { setMounted(true); }, []);
+
   useEffect(() => {
+    if (!mounted) return;
     if (!token) { router.push('/auth/login'); return; }
     fetch(`${api}/orders`, { headers: { Authorization: `Bearer ${token}` } })
       .then(r => r.json())
       .then(data => { setOrders(data.orders || []); setLoading(false); })
       .catch(() => setLoading(false));
-  }, [token]);
+  }, [mounted, token]);
 
   const active = orders.filter(o => !['delivered','cancelled'].includes(o.status));
   const past = orders.filter(o => ['delivered','cancelled'].includes(o.status));
 
-  if (loading) return (
+  if (!mounted || loading) return (
     <div className="min-h-screen flex items-center justify-center">
       <p className="text-stone-400 text-sm">Loading orders...</p>
     </div>
@@ -69,7 +73,7 @@ export default function OrdersPage() {
       {orders.length === 0 ? (
         <div className="text-center py-20 border border-stone-200">
           <Package size={40} className="mx-auto text-stone-200 mb-4" />
-          <p className="text-stone-500 mb-6">You haven't placed any orders yet</p>
+          <p className="text-stone-500 mb-6">You haven&apos;t placed any orders yet</p>
           <Link href="/" className="btn-primary px-8 py-3 text-sm">Start Shopping</Link>
         </div>
       ) : (

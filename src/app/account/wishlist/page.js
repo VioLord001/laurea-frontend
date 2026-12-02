@@ -7,6 +7,7 @@ import useAuthStore from '@/store/useAuthStore';
 import useCartStore from '@/store/useCartStore';
 
 export default function WishlistPage() {
+  const [mounted, setMounted] = useState(false);
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
   const { token } = useAuthStore();
@@ -14,13 +15,16 @@ export default function WishlistPage() {
   const router = useRouter();
   const api = process.env.NEXT_PUBLIC_API_URL;
 
+  useEffect(() => { setMounted(true); }, []);
+
   useEffect(() => {
+    if (!mounted) return;
     if (!token) { router.push('/auth/login'); return; }
     fetch(`${api}/wishlist`, { headers: { Authorization: `Bearer ${token}` } })
       .then(r => r.json())
       .then(data => { setItems(data.items || []); setLoading(false); })
       .catch(() => setLoading(false));
-  }, [token]);
+  }, [mounted, token]);
 
   const removeItem = async (productId) => {
     await fetch(`${api}/wishlist/${productId}`, {
@@ -35,7 +39,7 @@ export default function WishlistPage() {
     removeItem(item.product_id);
   };
 
-  if (loading) return (
+  if (!mounted || loading) return (
     <div className="min-h-screen flex items-center justify-center">
       <p className="text-stone-400 text-sm">Loading wishlist...</p>
     </div>

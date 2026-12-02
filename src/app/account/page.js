@@ -1,13 +1,17 @@
 'use client';
-import { useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import useAuthStore from '@/store/useAuthStore';
 
 export default function AccountPage() {
+  const [mounted, setMounted] = useState(false);
   const { user, token } = useAuthStore();
   const router = useRouter();
-  useEffect(() => { if (!token) router.push('/auth/login'); }, [token, router]);
-  if (!user) return null;
+
+  useEffect(() => { setMounted(true); }, []);
+  useEffect(() => { if (mounted && !token) router.push('/auth/login'); }, [mounted, token, router]);
+
+  if (!mounted || !user) return null;
   return (
     <div className="max-w-2xl mx-auto px-4 py-16">
       <h1 className="text-2xl font-serif font-light mb-2">My Account</h1>
