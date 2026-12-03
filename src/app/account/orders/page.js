@@ -45,12 +45,12 @@ export default function OrdersPage() {
   const OrderCard = ({ order }) => {
     const s = STATUS_STYLES[order.status] || STATUS_STYLES.pending;
     return (
-      <div className="border border-stone-200 p-4 hover:border-stone-400 transition-colors">
+      <Link href={`/account/orders/${order.id}`} className="block border border-stone-200 p-4 hover:border-stone-400 transition-colors no-underline">
         <div className="flex items-start justify-between gap-4">
           <div className="flex-1">
             <div className="flex items-center gap-3 mb-2">
               <span className="text-xs font-medium text-stone-900">Order #{order.id?.slice(-8).toUpperCase()}</span>
-              <span className={`text-[10px] px-2 py-0.5 font-medium ${s.bg} ${s.text}`}>{s.label}</span>
+              <span className={`text-[10px] px-2 py-0.5 font-medium rounded ${s.bg} ${s.text}`}>{s.label}</span>
             </div>
             <p className="text-xs text-stone-500 mb-1">{new Date(order.created_at).toLocaleDateString('en-US', { year:'numeric', month:'long', day:'numeric' })}</p>
             <p className="text-sm font-medium text-stone-900">${parseFloat(order.total_amount || 0).toFixed(2)}</p>
@@ -58,7 +58,7 @@ export default function OrdersPage() {
           </div>
           <ChevronRight size={16} className="text-stone-400 mt-1 flex-shrink-0" />
         </div>
-      </div>
+      </Link>
     );
   };
 
