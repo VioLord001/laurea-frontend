@@ -62,6 +62,8 @@ function CheckoutForm({ items, subtotal, shipping, total, clearCart }) {
   const [savedAddresses, setSavedAddresses] = useState([]);
   const [saveAddress, setSaveAddress] = useState(false);
   const [saveAsDefault, setSaveAsDefault] = useState(false);
+  const [savedCards, setSavedCards] = useState([]);
+  const [selectedSavedCard, setSelectedSavedCard] = useState(null);
   const finalTotal = Math.max(0, total - promoDiscount);
   const set = (e) => setForm({ ...form, [e.target.name]: e.target.value });
 
@@ -71,6 +73,9 @@ function CheckoutForm({ items, subtotal, shipping, total, clearCart }) {
       setSavedAddresses(addrs);
       const def = addrs.find(a => a.is_default) || addrs[0];
       if (def) setForm({ firstName: def.first_name || '', lastName: def.last_name || '', email: def.email || '', phone: def.phone || '', address: def.address_line1 || '', city: def.city || '', state: def.state || '', zip: def.postal_code || '', country: def.country || '' });
+    }).catch(() => {});
+    userAPI.getPaymentMethods().then(r => {
+      setSavedCards(r.data?.paymentMethods || []);
     }).catch(() => {});
   }, []);
 
@@ -138,12 +143,18 @@ function CheckoutForm({ items, subtotal, shipping, total, clearCart }) {
       if (!stripe || !elements) return;
       const r = await orderAPI.create(orderData);
       const id = r.data?.order?.id || r.data?.id;
-      const ir = await paymentAPI.createIntent(id);
+      const ir = await paymentAPI.createIntent(id, selectedSavedCard);
       const secret = ir.data?.clientSecret;
       if (!secret) throw new Error('Payment setup failed. Please try again.');
-      const { error: se, paymentIntent } = await stripe.confirmCardPayment(secret, {
-        payment_method: { card: elements.getElement(CardElement), billing_details: { name: form.firstName + ' ' + form.lastName, email: form.email } },
-      });
+      let confirmResult;
+      if (selectedSavedCard) {
+        confirmResult = await stripe.confirmCardPayment(secret, { payment_method: selectedSavedCard });
+      } else {
+        confirmResult = await stripe.confirmCardPayment(secret, {
+          payment_method: { card: elements.getElement(CardElement), billing_details: { name: form.firstName + ' ' + form.lastName, email: form.email } },
+        });
+      }
+      const { error: se, paymentIntent } = confirmResult;
       if (se) throw new Error(se.message);
       if (paymentIntent.status === 'succeeded' || paymentIntent.status === 'processing') { clearCart(); router.push('/order-confirmation?order=' + id); }
     } catch (err) { setError(err.message || 'Payment failed.'); }
@@ -213,7 +224,7 @@ function CheckoutForm({ items, subtotal, shipping, total, clearCart }) {
                   <option value="" disabled>Select a saved address…</option>
                   {savedAddresses.map(a => (
                     <option key={a.id} value={a.id}>
-                      {a.first_name} {a.last_name} — {a.address}, {a.city}{a.is_default ? ' (Default)' : ''}
+                      {a.first_name} {a.last_name} — {a.address_line1}, {a.city}{a.is_default ? ' (Default)' : ''}
                     </option>
                   ))}
                 </select>
@@ -282,9 +293,33 @@ function CheckoutForm({ items, subtotal, shipping, total, clearCart }) {
 
             {paymentMethod === 'card' && (
               <div style={{ marginBottom: '1.25rem' }}>
-                <label style={lbl}>Card details {req}</label>
-                <div style={{ border: '1px solid #e0d8cc', borderRadius: '6px', padding: '12px 14px', background: '#fff' }}><CardElement options={CARD_STYLE} /></div>
-                <p style={{ fontSize: '10px', color: '#a89880', marginTop: '6px' }}>🔒 Secured by Stripe — your card details are never stored</p>
+                {savedCards.length > 0 && (
+                  <div style={{ marginBottom: '1rem', background: '#fdf8f2', border: '1px solid #e0d8cc', borderRadius: '8px', padding: '12px 14px' }}>
+                    <label style={{ ...lbl, marginBottom: '8px' }}>💳 Use a saved card</label>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                      {savedCards.map(card => (
+                        <label key={card.id} style={{ display: 'flex', alignItems: 'center', gap: '10px', cursor: 'pointer', border: '1px solid ' + (selectedSavedCard === card.id ? '#b8966a' : '#e0d8cc'), borderRadius: '6px', padding: '10px 12px', background: selectedSavedCard === card.id ? '#fdf8f2' : '#fff' }}>
+                          <input type="radio" name="savedCard" checked={selectedSavedCard === card.id} onChange={() => setSelectedSavedCard(card.id)} style={{ accentColor: '#b8966a' }} />
+                          <span style={{ fontSize: '13px', color: '#1c1208' }}>
+                            {card.brand.charAt(0).toUpperCase() + card.brand.slice(1)} •••• {card.last4}
+                            <span style={{ color: '#8a7a6a', marginLeft: '8px', fontSize: '11px' }}>expires {card.exp_month}/{card.exp_year}</span>
+                          </span>
+                        </label>
+                      ))}
+                      <label style={{ display: 'flex', alignItems: 'center', gap: '10px', cursor: 'pointer', border: '1px solid ' + (selectedSavedCard === null ? '#b8966a' : '#e0d8cc'), borderRadius: '6px', padding: '10px 12px', background: selectedSavedCard === null ? '#fdf8f2' : '#fff' }}>
+                        <input type="radio" name="savedCard" checked={selectedSavedCard === null} onChange={() => setSelectedSavedCard(null)} style={{ accentColor: '#b8966a' }} />
+                        <span style={{ fontSize: '13px', color: '#1c1208' }}>+ Use a new card</span>
+                      </label>
+                    </div>
+                  </div>
+                )}
+                {selectedSavedCard === null && (
+                  <>
+                    <label style={lbl}>Card details {req}</label>
+                    <div style={{ border: '1px solid #e0d8cc', borderRadius: '6px', padding: '12px 14px', background: '#fff' }}><CardElement options={CARD_STYLE} /></div>
+                    <p style={{ fontSize: '10px', color: '#a89880', marginTop: '6px' }}>🔒 Secured by Stripe — your card will be saved for future orders</p>
+                  </>
+                )}
               </div>
             )}
 

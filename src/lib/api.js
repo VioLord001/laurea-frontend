@@ -73,7 +73,7 @@ export const orderAPI = {
 
 // Payments
 export const paymentAPI = {
-  createIntent: (orderId) => api.post('/payments/create-intent', { orderId }),
+  createIntent: (orderId, savedPaymentMethodId) => api.post('/payments/create-intent', { orderId, savedPaymentMethodId }),
 };
 
 // Wishlist
@@ -98,6 +98,8 @@ export const userAPI = {
   getAddresses: () => api.get('/users/addresses'),
   saveAddress: (data) => api.post('/users/addresses', data),
   deleteAddress: (id) => api.delete(`/users/addresses/${id}`),
+  getPaymentMethods: () => api.get("/users/payment-methods"),
+  deletePaymentMethod: (pmId) => api.delete(`/users/payment-methods/${pmId}`),
 };
 
 // Admin
